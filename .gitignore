@@ -1,0 +1,19 @@
+# Secrets and local config — never commit
+config.json
+*.token
+.token
+setup.json
+.incoming/
+
+# Runtime state and logs
+state/
+generated/
+*.log
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store

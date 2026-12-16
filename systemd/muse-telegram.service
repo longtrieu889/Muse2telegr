@@ -1,0 +1,15 @@
+[Unit]
+Description=muse-telegram monitor (watchdog)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Edit these paths for your machine / checkout location.
+WorkingDirectory=%h/muse-telegram
+ExecStart=/bin/bash %h/muse-telegram/watchdog.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
