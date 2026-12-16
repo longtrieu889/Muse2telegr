@@ -3,10 +3,17 @@
 ## 1. Get the code and install
 
 ```bash
-git clone <your muse-telegram repo> ~/muse-telegram
+git clone https://github.com/longtrieu889/Muse2telegr ~/muse-telegram
 cd ~/muse-telegram
-bash bin/install.sh        # creates .venv and installs requests
+bash bin/install.sh
 ```
+
+`install.sh` creates `.venv`, installs `requests`, and — when run
+in an interactive terminal with no `config.json` yet — immediately
+walks you through connecting the bot (section 3): it prompts for
+your BOT_TOKEN and ALLOWED_CHAT_ID, then offers to start the bot in
+tmux and send a test message. Create the bot first (section 2) so
+you have the token ready.
 
 Requires Python 3.10+. Scripts below say `python3`; if `.venv` exists
 (the normal case), use `.venv/bin/python3`.
@@ -23,6 +30,22 @@ Requires Python 3.10+. Scripts below say `python3`; if `.venv` exists
 
 ## 3. Connect
 
+The guided way (what `install.sh` runs for you): just run the
+connect script with no arguments and answer its prompts.
+
+```bash
+.venv/bin/python3 bin/connect-telegram.py
+```
+
+It asks for your **BOT_TOKEN** first (hidden input — the characters
+don't show, and the token never travels in a shell argument), checks
+it with `getMe`, then asks for your **ALLOWED_CHAT_ID**. Don't know
+your chat ID? Press Enter, send `/start` to your bot on Telegram,
+and the script picks the ID up automatically and finishes setup in
+the same run. It writes `config.json` (mode 600, gitignored) and
+checks the chat is reachable.
+
+Automation modes (for Muse setting this up for you) still work.
 Write the token, exactly as pasted, into a file with a file-writing
 tool (never `echo` it in a shell command — commands show in the
 process list), then:
@@ -36,10 +59,7 @@ process list), then:
 .venv/bin/python3 bin/connect-telegram.py --token-file /tmp/token --chat-id <your chat id>
 ```
 
-This validates the token with `getMe`, writes `config.json` (mode
-600, gitignored) with `bot_token` + `allowed_chat_id`, and checks the
-chat is reachable. `--verify` re-checks an existing config without
-changing it.
+`--verify` re-checks an existing config without changing it.
 
 ## 4. Start it (watchdog keeps it alive)
 

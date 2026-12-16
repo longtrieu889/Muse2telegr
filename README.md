@@ -22,14 +22,24 @@ Telegram  <--getUpdates/sendMessage/sendDocument-->  monitor.py
 
 ## Quick start
 
+First create a bot with @BotFather on Telegram (`/newbot`) and keep
+the token it gives you. Then:
+
 ```bash
+git clone https://github.com/longtrieu889/Muse2telegr ~/muse-telegram
+cd ~/muse-telegram
 bash bin/install.sh
-# create a bot with @BotFather, message it once, then:
-python3 bin/connect-telegram.py --token-file /tmp/token --discover-chat
-python3 bin/connect-telegram.py --token-file /tmp/token --chat-id <your chat id>
-tmux new-session -d -s muse-telegram 'bash watchdog.sh'
-.venv/bin/python3 bin/doctor.py --send-test
 ```
+
+`install.sh` sets up the Python environment, then walks you through
+connecting the bot: it prompts for your **BOT_TOKEN** (hidden input)
+and your **ALLOWED_CHAT_ID** — don't know your chat ID? Just press
+Enter, send `/start` to your bot, and it picks the ID up
+automatically. Finally it offers to start the bot in tmux and send a
+"Muse Telegram online!" test message (default: yes).
+
+Already installed, or need to reconnect? Run the guided setup any
+time with `.venv/bin/python3 bin/connect-telegram.py` (no arguments).
 
 Full guide: [SETUP.md](SETUP.md). Settings: [SETTINGS.md](SETTINGS.md).
 File contract: [PROTOCOL.md](PROTOCOL.md). Worker instructions:
