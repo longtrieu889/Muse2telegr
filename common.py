@@ -25,6 +25,24 @@ DEFAULTS: dict[str, Any] = {
 }
 
 
+def parse_chat_ids(value: Any) -> list[int]:
+    """Accept one chat id, a comma-separated string "111,222", or a list."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        parts: list[Any] = list(value)
+    elif isinstance(value, str):
+        parts = [p for p in value.replace(";", ",").split(",") if p.strip()]
+    else:
+        parts = [value]
+    ids: list[int] = []
+    for part in parts:
+        cid = int(str(part).strip())
+        if cid not in ids:
+            ids.append(cid)
+    return ids
+
+
 def load_config(path: Optional[Path] = None) -> dict:
     """Load config.json (token + allowed chat + settings). Never logs it."""
     path = path or CONFIG_PATH
@@ -37,9 +55,17 @@ def load_config(path: Optional[Path] = None) -> dict:
     merged.update(cfg)
     if not merged.get("bot_token"):
         raise ValueError("config is missing bot_token")
-    if merged.get("allowed_chat_id") is None:
+    raw_ids = merged.get("allowed_chat_ids", merged.get("allowed_chat_id"))
+    try:
+        ids = parse_chat_ids(raw_ids)
+    except (TypeError, ValueError):
+        raise ValueError(
+            "allowed_chat_id must be a chat id, a comma-separated list "
+            'like "111,222", or a JSON list of ids')
+    if not ids:
         raise ValueError("config is missing allowed_chat_id")
-    merged["allowed_chat_id"] = int(merged["allowed_chat_id"])
+    merged["allowed_chat_ids"] = ids
+    merged["allowed_chat_id"] = ids[0]
     return merged
 
 

@@ -56,11 +56,29 @@ def chunk_text(text: str, limit: int = DEFAULT_CHUNK_CHARS) -> list[str]:
 
 
 def is_allowed_chat(chat_id: Any, allowed_chat_id: Any) -> bool:
-    """True only for the one configured chat. Everything else is ignored."""
+    """True only for a configured chat. Everything else is ignored.
+
+    allowed_chat_id may be one id, a comma-separated string "111,222",
+    or a list of ids.
+    """
     try:
-        return int(chat_id) == int(allowed_chat_id)
+        cid = int(chat_id)
     except (TypeError, ValueError):
         return False
+    if isinstance(allowed_chat_id, (list, tuple)):
+        parts: list[Any] = list(allowed_chat_id)
+    elif isinstance(allowed_chat_id, str):
+        parts = [p for p in allowed_chat_id.replace(";", ",").split(",")
+                 if p.strip()]
+    else:
+        parts = [allowed_chat_id]
+    for part in parts:
+        try:
+            if cid == int(str(part).strip()):
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
 
 
 class TelegramClient:

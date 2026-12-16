@@ -9,7 +9,7 @@ shows the shape with placeholder values; never put a real token in it.
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `bot_token` | — (required) | Telegram bot token from @BotFather. Secret. |
-| `allowed_chat_id` | — (required) | The **only** chat the bot answers. Every other chat is ignored. |
+| `allowed_chat_id` | — (required) | The chat(s) the bot answers: one id, several separated by commas (`"111,222"`), or a JSON list. Every other chat is ignored. |
 | `bot_name` | `"Muse"` | Name recorded for the bot's own messages in history. |
 | `chunk_chars` | `4000` | Outgoing texts longer than this are split into multiple messages (Telegram's own cap is 4096). |
 | `max_document_mb` | `50` | Files larger than this are refused with a clear error. 50 is the Bot API `sendDocument` cap; raising it will not make Telegram accept bigger files. |

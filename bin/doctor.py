@@ -110,12 +110,15 @@ def main() -> int:
             problem(f"getMe failed: {exc}")
             me = None
         if me:
-            try:
-                chat = client.get_chat(cfg["allowed_chat_id"])
-                ok(f"allowed chat is reachable (type={chat.get('type')})")
-            except TelegramError as exc:
-                problem(f"allowed chat unreachable: {exc}. Open the bot in "
-                        "Telegram and send /start, then rerun doctor.")
+            for cid in cfg["allowed_chat_ids"]:
+                try:
+                    chat = client.get_chat(cid)
+                    ok(f"allowed chat {cid} is reachable "
+                       f"(type={chat.get('type')})")
+                except TelegramError as exc:
+                    problem(f"allowed chat {cid} unreachable: {exc}. Open "
+                            "the bot in Telegram and send /start, then "
+                            "rerun doctor.")
             if args.send_test:
                 try:
                     sent = client.send_message(cfg["allowed_chat_id"],

@@ -35,7 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from common import CONFIG_PATH, load_config, write_config  # noqa: E402
+from common import CONFIG_PATH, load_config, parse_chat_ids, write_config  # noqa: E402
 from telegram_api import TelegramClient, TelegramError  # noqa: E402
 
 
@@ -81,7 +81,7 @@ def discover_chat(client: TelegramClient, seconds: int = 60) -> int:
     return 0
 
 
-def save_config(token: str, chat_id: int, bot_name: str,
+def save_config(token: str, chat_ids: list[int], bot_name: str,
                 client: TelegramClient) -> int:
     cfg: dict = {}
     if CONFIG_PATH.exists():
@@ -91,7 +91,7 @@ def save_config(token: str, chat_id: int, bot_name: str,
             cfg = {}
     cfg.update({
         "bot_token": token,
-        "allowed_chat_id": int(chat_id),
+        "allowed_chat_id": chat_ids[0] if len(chat_ids) == 1 else chat_ids,
         "bot_name": bot_name,
     })
     cfg.setdefault("chunk_chars", 4000)
@@ -101,12 +101,15 @@ def save_config(token: str, chat_id: int, bot_name: str,
     cfg.setdefault("send_typing", True)
     write_config(cfg)
     print(f"OK: wrote {CONFIG_PATH} (mode 600). It is gitignored; never commit it.")
-    try:
-        chat = client.get_chat(int(chat_id))
-        print(f"OK: allowed chat is reachable (type={chat.get('type')}).")
-    except TelegramError as exc:
-        print(f"NOTE: getChat failed ({exc}). If you have never messaged "
-              "the bot, open it in Telegram and send /start first.")
+    for cid in chat_ids:
+        try:
+            chat = client.get_chat(cid)
+            print(f"OK: allowed chat {cid} is reachable "
+                  f"(type={chat.get('type')}).")
+        except TelegramError as exc:
+            print(f"NOTE: getChat {cid} failed ({exc}). If that account "
+                  "has never messaged the bot, open it in Telegram and "
+                  "send /start first.")
     print("Next: bash watchdog.sh   (or see SETUP.md for tmux/systemd)")
     return 0
 
@@ -144,13 +147,14 @@ def interactive(bot_name: str) -> int:
     username = me.get("username")
     print(f"OK: token belongs to bot @{username}")
 
-    chat_id: int | None = None
-    while chat_id is None:
+    chat_ids: list[int] = []
+    while not chat_ids:
         try:
             raw = input(
-                "Enter ALLOWED_CHAT_ID (your chat ID; if you don't know it, "
-                "just press Enter and I'll wait for you to send /start to "
-                "the bot and pick it up automatically): "
+                "Enter ALLOWED_CHAT_ID (your chat ID; for several "
+                "accounts separate them with commas, e.g. 111,222; if you "
+                "don't know it, just press Enter and I'll wait for you to "
+                "send /start to the bot and pick it up automatically): "
             ).strip()
         except (EOFError, KeyboardInterrupt):
             print("\nCancelled, nothing was saved.")
@@ -158,19 +162,21 @@ def interactive(bot_name: str) -> int:
         if not raw:
             print(f"Open Telegram and send /start to @{username}. "
                   "Waiting (up to 180 seconds)...")
-            chat_id = wait_for_first_chat(client, seconds=180)
-            if chat_id is None:
+            found = wait_for_first_chat(client, seconds=180)
+            if found is None:
                 print("PROBLEM: no message arrived at the bot. "
                       "Send /start to the bot, then run this again. "
                       "Nothing was saved.")
                 return 5
-            print(f"OK: picked up your chat ID: {chat_id}")
+            print(f"OK: picked up your chat ID: {found}")
+            chat_ids = [found]
         else:
             try:
-                chat_id = int(raw)
+                chat_ids = parse_chat_ids(raw)
             except ValueError:
-                print("Chat ID must be a whole number, please try again.")
-    return save_config(token, chat_id, bot_name, client)
+                print("Chat IDs must be whole numbers separated by "
+                      "commas, e.g. 111,222. Please try again.")
+    return save_config(token, chat_ids, bot_name, client)
 
 
 def main() -> int:
@@ -180,7 +186,9 @@ def main() -> int:
                          "(also the default when run with no arguments)")
     ap.add_argument("--token-file", help="file containing only the bot token (deleted after reading)")
     ap.add_argument("--setup-file", help='JSON file {"bot_token": ..., "allowed_chat_id": ...} (deleted after reading)')
-    ap.add_argument("--chat-id", type=int, help="the one chat id the bot answers")
+    ap.add_argument("--chat-id",
+                    help="chat id(s) the bot answers, comma-separated "
+                         "for several accounts, e.g. 111,222")
     ap.add_argument("--bot-name", default="Muse", help="display name used in history/settings")
     ap.add_argument("--discover-chat", action="store_true",
                     help="wait for a message to the bot and print its chat id")
@@ -193,25 +201,34 @@ def main() -> int:
             cfg = load_config()
             client = TelegramClient(cfg["bot_token"])
             me = client.get_me()
-            chat = client.get_chat(cfg["allowed_chat_id"])
+            types = [client.get_chat(cid).get("type")
+                     for cid in cfg["allowed_chat_ids"]]
         except Exception as exc:
             print(f"PROBLEM: {exc}")
             return 3
         print(f"OK: bot @{me.get('username')} connected; "
-              f"allowed chat type={chat.get('type')}")
+              f"allowed chat(s) {cfg['allowed_chat_ids']} type={types}")
         return 0
 
     if args.interactive or not (args.token_file or args.setup_file):
         return interactive(args.bot_name)
 
     token = None
-    chat_id = args.chat_id
+    chat_ids: list[int] = []
+    if args.chat_id:
+        try:
+            chat_ids = parse_chat_ids(args.chat_id)
+        except ValueError:
+            print("PROBLEM: --chat-id must be chat id(s) separated by "
+                  "commas, e.g. 111,222")
+            return 2
     if args.setup_file:
         raw = read_and_delete(args.setup_file)
         try:
             data = json.loads(raw)
             token = str(data["bot_token"]).strip()
-            chat_id = int(data["allowed_chat_id"])
+            chat_ids = parse_chat_ids(
+                data.get("allowed_chat_ids", data["allowed_chat_id"]))
         except Exception:
             print("PROBLEM: setup file must be JSON with bot_token and allowed_chat_id")
             return 2
@@ -233,11 +250,11 @@ def main() -> int:
 
     if args.discover_chat:
         return discover_chat(client)
-    if chat_id is None:
+    if not chat_ids:
         print("PROBLEM: --chat-id is required (or use --discover-chat, or run "
               "with no arguments for guided setup). Nothing was saved.")
         return 2
-    return save_config(token, chat_id, args.bot_name, client)
+    return save_config(token, chat_ids, args.bot_name, client)
 
 
 if __name__ == "__main__":

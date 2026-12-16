@@ -47,7 +47,9 @@ File contract: [PROTOCOL.md](PROTOCOL.md). Worker instructions:
 
 ## Security
 
-- The bot answers **only** `allowed_chat_id` from `config.json`;
+- The bot answers **only** the chat id(s) in `allowed_chat_id` from
+  `config.json` — one id, or several accounts separated by commas
+  (`"111,222"`) / as a JSON list;
   every other chat is ignored completely.
 - `config.json` holds the bot token: mode 600, listed in `.gitignore`,
   never commit it. The token is never printed or logged, and outgoing

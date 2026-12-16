@@ -55,7 +55,9 @@ def safe_filename(name: str, fallback: str) -> str:
 class Monitor:
     def __init__(self, cfg: dict):
         self.cfg = cfg
-        self.allowed_chat_id = int(cfg["allowed_chat_id"])
+        self.allowed_chat_ids = list(
+            cfg.get("allowed_chat_ids") or [cfg["allowed_chat_id"]])
+        self.allowed_chat_id = int(self.allowed_chat_ids[0])
         self.client = TelegramClient(cfg["bot_token"])
         self.chunk_chars = int(cfg.get("chunk_chars") or 4000)
         self.max_document_bytes = int(cfg.get("max_document_mb") or 50) * 1024 * 1024
@@ -134,7 +136,7 @@ class Monitor:
     def handle_message(self, msg: dict) -> None:
         chat = msg.get("chat") or {}
         chat_id = chat.get("id")
-        if not is_allowed_chat(chat_id, self.allowed_chat_id):
+        if not is_allowed_chat(chat_id, self.allowed_chat_ids):
             # Strict allowlist: ignore every other chat completely.
             log.info("ignored message from non-allowed chat")
             return
@@ -155,7 +157,7 @@ class Monitor:
             }
         item = {
             "message_id": str(message_id),
-            "chat_id": self.allowed_chat_id,
+            "chat_id": int(chat_id),
             "kind": "dm",
             "author": author.get("first_name") or author.get("username") or "owner",
             "author_id": author.get("id"),
@@ -182,7 +184,7 @@ class Monitor:
         log.info("queued message %s (text %d chars, %d attachment(s))",
                  message_id, len(content), len(media))
         if self.cfg.get("send_typing", True):
-            self.client.send_chat_action(self.allowed_chat_id, "typing")
+            self.client.send_chat_action(int(chat_id), "typing")
             self._last_typing = time.time()
 
     def poll_once(self) -> None:
@@ -203,8 +205,8 @@ class Monitor:
         """Return a rejection reason, or None if the item may be sent."""
         if not isinstance(item, dict):
             return "outbox item is not an object"
-        if not is_allowed_chat(item.get("chat_id"), self.allowed_chat_id):
-            return "chat_id is not the allowed chat"
+        if not is_allowed_chat(item.get("chat_id"), self.allowed_chat_ids):
+            return "chat_id is not an allowed chat"
         text = item.get("text") or ""
         parts = item.get("parts") or []
         attachments = item.get("attachments") or []
@@ -230,7 +232,7 @@ class Monitor:
         return None
 
     def send_outbox_item(self, item: dict) -> None:
-        chat_id = self.allowed_chat_id
+        chat_id = int(item["chat_id"])
         reply_to = item.get("reply_to_message_id") or (
             int(item["item"]) if item.get("item") and not item.get("standalone")
             else None)
@@ -318,7 +320,10 @@ class Monitor:
             return
         queue = read_json(QUEUE_PATH, [])
         if queue and time.time() - self._last_typing > 4:
-            self.client.send_chat_action(self.allowed_chat_id, "typing")
+            target = queue[0].get("chat_id")
+            if not is_allowed_chat(target, self.allowed_chat_ids):
+                target = self.allowed_chat_id
+            self.client.send_chat_action(int(target), "typing")
             self._last_typing = time.time()
 
     # -- main loop --------------------------------------------------------

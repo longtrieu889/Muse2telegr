@@ -50,6 +50,21 @@ class AllowlistTests(unittest.TestCase):
         self.assertFalse(is_allowed_chat(None, 111))
         self.assertFalse(is_allowed_chat("nope", 111))
 
+    def test_multiple_allowed_chats_comma_and_list(self):
+        self.assertTrue(is_allowed_chat(111, "111,222"))
+        self.assertTrue(is_allowed_chat(222, "111, 222,333"))
+        self.assertTrue(is_allowed_chat(333, [111, 222, 333]))
+        self.assertFalse(is_allowed_chat(444, "111,222"))
+        self.assertFalse(is_allowed_chat(444, [111, 222]))
+
+    def test_parse_chat_ids_forms(self):
+        from common import parse_chat_ids
+        self.assertEqual(parse_chat_ids(111), [111])
+        self.assertEqual(parse_chat_ids("111,222"), [111, 222])
+        self.assertEqual(parse_chat_ids("111, 222,111"), [111, 222])
+        self.assertEqual(parse_chat_ids([111, "222"]), [111, 222])
+        self.assertEqual(parse_chat_ids(None), [])
+
 
 class OutboxValidationTests(unittest.TestCase):
     def setUp(self):
