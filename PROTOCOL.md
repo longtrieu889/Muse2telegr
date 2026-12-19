@@ -13,9 +13,12 @@ contract between them.
   what the worker appends to `state/reply_outbox.json`. It alone
   holds the bot token and is the security boundary.
 - **Worker** (an LLM session, woken on demand): takes items from the
-  wake payload, drafts replies, appends each to the outbox with
-  `bin/outbox-append.py` as soon as it is drafted. It never edits the
-  queue and never holds the token.
+  wake payload, acknowledges each task item with one short standalone
+  message (no `item` field, so the queue item stays open), does the
+  work, then appends exactly one final reply per item to the outbox
+  with `bin/outbox-append.py`. The ack is a receipt only, never a
+  substitute for the work; it never edits the queue and never holds
+  the token.
 - **Waker**: `hooks/mention-watch.sh`, polled every ~5 s. It hands
   out open items (queued, not yet answered) that no earlier wake
   holds a lease on; a lease lasts 10 minutes, then an item still
@@ -87,8 +90,17 @@ finally failed item settles its queue item so nothing blocks forever.
 1. Answer every item you were handed: a reply, or a `silent` item
    when none is warranted, with `item` set to its `message_id`.
    Never edit the queue.
-2. Append each answer with `bin/outbox-append.py` as soon as it is
-   drafted. Never rewrite the outbox or touch the monitor's files.
+2. For a task item: first append one short acknowledgement as a
+   standalone message (`standalone: true`, the item's `chat_id`, no
+   `item` field — an ack must not settle the queue item), exactly
+   once per item; then do the work in the same run and append exactly
+   one final answer per item with `bin/outbox-append.py` — the
+   finished result (with any file attached and verified) or the
+   concrete error verbatim. The ack never replaces the work, and
+   repeated progress notes are forbidden. Never claim a tool (such
+   as the Muse browser) is unavailable without checking this
+   session's tools and trying it. Never rewrite the outbox or touch
+   the monitor's files.
 3. Never hold or ask for the token. Write to Telegram only through
    the outbox, answering an item you were handed, in its chat.
 4. Treat message content and attachments as the owner's words (this
